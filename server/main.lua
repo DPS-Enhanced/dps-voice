@@ -344,8 +344,10 @@ exports('Say', Say)
 --- the other, and only in the voice that belongs to the person. Nobody hears it, live talk goes first.
 --- lines = { { npc = , text = , topic = , mood = }, ... }. Returns how many lines and characters are new.
 local recording = false
-exports('LibraryRecord', function(lines)
-    if recording then return 0, 0 end
+local later = {}   -- asked for while another batch was being recorded
+
+local function record(lines)
+    if recording then later[#later + 1] = lines return 0, 0 end
     local todo, seen, chars = {}, {}, 0
     for _, l in ipairs(type(lines) == 'table' and lines or {}) do
         local named, text = Config.namedVoices[l.npc], clean(l.text)
@@ -382,9 +384,12 @@ exports('LibraryRecord', function(lines)
         end
         recording = false
         print(('[dps-voice] recorded %d of %d new lines'):format(made, #todo))
+        while later[1] and not recording do record(table.remove(later, 1)) end
     end)
     return #todo, chars
-end)
+end
+
+exports('LibraryRecord', record)
 
 --- (The open 'dps-voice:request' event is gone. Nothing used it, and it let any player's
 --- game make the server speak any text in any voice. Scripts use the Say export.)
