@@ -80,7 +80,7 @@ end
 --- Who hears it. targets = a player id, a list of ids, or nil for everyone near coords.
 --- A line at a spot goes only to the players in range: on a full server the others would
 --- download it just to throw it away.
-local function send(payload, targets, coords)
+function SendLine(payload, targets, coords)
     if targets then
         if type(targets) == 'table' then
             for _, id in ipairs(targets) do deliver(id, payload) end
@@ -106,6 +106,19 @@ end
 
 --- The work ---------------------------------------------------------------
 
+local waiting = {}         -- key -> the job that is making that line now
+
+--- Paid voices need the switch on AND a place to keep the line. A line that cannot be kept would
+--- be bought again every time someone hears it.
+local function paidAllowed() return Config.spendMoney and Files.ok end
+
+--- A line we already have: the library first, then the cache.
+local function stored(key)
+    local b64, mime = Library.get(key)
+    if b64 then return b64, mime end
+    return Cache.get(key)
+end
+
 --- The provider asked for, then the fallbacks, so Qwen3 and ElevenLabs catch each
 --- other. A paid provider may be a fallback, but only while Config.spendMoney is
 --- true; with it false the chain simply skips it and the line stays free or silent.
@@ -114,7 +127,7 @@ local function providerChain(wanted)
     local function add(name)
         local p = Config.providers[name]
         if not name or seen[name] or not p then return end
-        if p.keyEnv and not Config.spendMoney then return end
+        if p.keyEnv and not paidAllowed() then return end
         seen[name] = true
         chain[#chain + 1] = name
     end
@@ -136,6 +149,7 @@ local function pump()
             local name = chain[step]
             if not name then
                 inFlight = inFlight - 1
+                waiting[job.key] = nil
                 warn('no provider could speak "%s"', job.text:sub(1, 40))
                 return pump()
             end
@@ -151,12 +165,25 @@ local function pump()
                 end
                 --- Store under the provider that actually answered, never the one asked
                 --- for, so a fallback line is found again next time without a new call.
-                Cache.put(Cache.key(name, p.model, voice, p.lang, job.text), data, mime,
-                          { provider = name, voice = voice, paid = p.keyEnv ~= nil })
+                local key  = Cache.key(name, p.model, voice, p.lang, job.text)
+                local info = { provider = name, voice = voice, paid = p.keyEnv ~= nil, text = job.text, chat = job.chat,
+                               who = job.who, type = job.type, mood = job.mood, topic = job.topic, area = job.area }
+                --- A written line in the voice that was asked for is kept for good. A stand-in
+                --- voice is not: the real one takes its place as soon as it answers.
+                local kept
+                if job.keep and name == job.provider then
+                    local why
+                    kept, why = Library.put(key, data, mime, info)
+                    if not kept then warn('line not kept: %s', tostring(why)) end
+                end
+                if not kept then Cache.put(key, data, mime, info) end
                 inFlight = inFlight - 1
+                waiting[job.key] = nil
                 if job.payer and p.keyEnv then paidCharge(job.payer, #job.text) end
-                send({ audio = Providers.base64(data), mime = mime,
-                       volume = job.volume, range = job.range }, job.targets, job.coords)
+                local b64 = Providers.base64(data)
+                for _, to in ipairs(job.to) do
+                    SendLine({ audio = b64, mime = mime, volume = to.volume, range = to.range }, to.targets, to.coords)
+                end
                 log('%s spoke %d chars as %s (%d bytes, %s)', name, #job.text, voice, #data,
                     p.keyEnv and 'PAID' or 'free')
                 pump()
@@ -173,6 +200,9 @@ end
 ---   text      the words (required)
 ---   npc       a name in Config.namedVoices; that NPC's paid voice is used
 ---   conversation  true for live dialogue: uses that NPC's free voice, not the paid one
+---   keep      true for a written line that comes round again: kept for good in the library
+---   topic, mood, type, area   labels for the library. type and area come from
+---             Config.voiceLabels when they are left out
 ---   role      'transit' | 'dispatch' | 'city' | 'shop'; a free announcer voice
 ---   voice     provider voice name or id; the provider default if left out
 ---   provider  'phonon' | 'qwen' | 'kokoro' | 'elevenlabs'; Config.provider if left out
@@ -232,9 +262,9 @@ local function Say(opts)
     --- Already generated? Send it straight out and spend nothing. The cache lives on
     --- disk, so this holds across restarts.
     local key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
-    local b64, mime = Cache.get(key)
+    local b64, mime = stored(key)
     if b64 then
-        send({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
+        SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
              opts.targets, opts.coords)
         log('cache hit: %s as %s', provider, tostring(voice))
         return true
@@ -244,18 +274,26 @@ local function Say(opts)
     --- (or with spending switched off) is said in the NPC's free voice instead.
     local chargeTo
     if freeTalk and p and p.keyEnv then
-        if Config.spendMoney and paidRoom(payer, #text) then
+        if paidAllowed() and paidRoom(payer, #text) then
             chargeTo = payer
         else
             provider, voice = Config.provider, freeVoice
             p = Config.providers[provider]
-            b64, mime = Cache.get(Cache.key(provider, p and p.model, voice, p and p.lang, text))
+            key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
+            b64, mime = stored(key)
             if b64 then
-                send({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
+                SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
                      opts.targets, opts.coords)
                 return true
             end
         end
+    end
+
+    --- Someone else asked for this very line and it is being made: share it, buy it once.
+    local to = { targets = opts.targets, coords = opts.coords, range = opts.range, volume = opts.volume }
+    if waiting[key] then
+        waiting[key].to[#waiting[key].to + 1] = to
+        return true
     end
 
     --- Only a line that needs generating counts against the shared limit. A cached line
@@ -267,12 +305,17 @@ local function Say(opts)
         return false, 'queue full'
     end
 
-    queue[#queue + 1] = {
+    local labels = opts.npc and Config.voiceLabels[opts.npc] or {}
+    local job = {
+        key = key, to = { to },
         text = text, voice = voice, provider = provider,
-        targets = opts.targets, coords = opts.coords,
-        range = opts.range, volume = opts.volume,
         freeVoice = freeVoice, payer = chargeTo,
+        keep = opts.keep == true, chat = opts.conversation == true,
+        who = opts.npc or opts.role, type = opts.type or labels.type, area = opts.area or labels.area,
+        mood = opts.mood, topic = opts.topic,
     }
+    waiting[key] = job
+    queue[#queue + 1] = job
     pump()
     return true
 end
