@@ -155,6 +155,20 @@ function Library.pick(want)
     return id
 end
 
+--- The same words of the same person said another way: gone, now that there is a better one. A line that
+--- is on a ped stays.
+function Library.replaced(by)
+    local new, gone = index.lines[by], {}
+    if not new then return 0 end
+    for id, l in pairs(index.lines) do
+        if id ~= by and l.who == new.who and l.text == new.text then gone[id] = true end
+    end
+    for _, p in ipairs(index.placed) do gone[p.line] = nil end
+    local n = 0
+    for id in pairs(gone) do if Library.remove(id) then n = n + 1 end end
+    return n
+end
+
 function Library.remove(id)
     local l = index.lines[id]
     if not l then return false, 'That line is gone' end

@@ -182,6 +182,7 @@ local function pump()
                     local why
                     kept, why = Library.put(key, data, mime, info)
                     if not kept then warn('line not kept: %s', tostring(why)) end
+                    if kept and job.replace then Library.replaced(kept) end
                 end
                 if not kept then Cache.put(key, data, mime, info) end
                 inFlight = inFlight - 1
@@ -355,7 +356,7 @@ exports('LibraryRecord', function(lines)
             if not seen[key] and not Library.get(key) then
                 seen[key] = true
                 local labels = Config.voiceLabels[l.npc] or {}
-                todo[#todo + 1] = { key = key, to = {}, text = text, voice = named.voice, provider = named.provider, how = how,
+                todo[#todo + 1] = { key = key, to = {}, text = text, voice = named.voice, provider = named.provider, how = how, replace = l.replace == true,
                     keep = true, only = true, who = l.npc, type = labels.type, area = labels.area, mood = l.mood, topic = l.topic }
                 chars = chars + #text
             end

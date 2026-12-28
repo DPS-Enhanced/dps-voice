@@ -170,6 +170,7 @@ Server console commands:
 
 ## Recent changes
 
+- **1.7.1.** A line recorded again with `replace` takes the place of the old recording.
 - **1.7.0.** A line can say how it is spoken (`how`): 'low gravelly voice, slow, calm threat'. ElevenLabs lines with a tone use `eleven_v4`. Not heard in game yet.
 - **1.6.0.** `Say` can name the ped who speaks (`ped`): his mouth moves, he looks at the player, and nothing is heard where he is not there. `turn` lets one person wait for another. Not seen in game yet.
 - **1.5.0.** `LibraryRecord` records written lines ahead of time, only the missing ones and only in the voice of that person. Somebody who is still talking finishes before their next line starts. Not seen in game yet.
