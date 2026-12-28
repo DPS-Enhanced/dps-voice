@@ -183,7 +183,7 @@ local function pump()
                 if job.payer and p.keyEnv then paidCharge(job.payer, #job.text) end
                 local b64 = Providers.base64(data)
                 for _, to in ipairs(job.to) do
-                    SendLine({ audio = b64, mime = mime, volume = to.volume, range = to.range, who = to.who }, to.targets, to.coords)
+                    SendLine({ audio = b64, mime = mime, volume = to.volume, range = to.range, who = to.who, talk = to.talk }, to.targets, to.coords)
                 end
                 log('%s spoke %d chars as %s (%d bytes, %s)', name, #job.text, voice, #data,
                     p.keyEnv and 'PAID' or 'free')
@@ -212,6 +212,9 @@ end
 ---   coords    vec3/table - only players within range hear it, quieter with distance
 ---   range     metres, Config.hearingRange if left out
 ---   volume    0.0 to 1.0
+---   ped       { model, look }: the ped at coords who says it. His mouth moves and he looks at the player
+---             `look`. Where that ped is not there or dead, nothing is heard
+---   turn      wait for this person to finish, when that is not npc
 ---   payer     the player whose daily paid talk a live line counts for, when many hear it
 ---   src       the player who caused it, for rate limiting; 0 or nil for our own scripts
 local function Say(opts)
@@ -219,6 +222,8 @@ local function Say(opts)
     local fromPlayer = opts.src and opts.src ~= 0
     local text = clean(opts.text, fromPlayer)
     if not text then return false, 'no text' end
+    local talk = type(opts.ped) == 'table' and opts.ped.model
+        and { model = opts.ped.model, look = opts.ped.look, live = true, secs = math.max(1.0, #text * Config.secondsPerChar) } or nil
 
     if not playerAllowed(opts.src) then return false, 'rate limited' end
 
@@ -267,7 +272,7 @@ local function Say(opts)
     local key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
     local b64, mime = stored(key)
     if b64 then
-        SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.npc },
+        SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
              opts.targets, opts.coords)
         log('cache hit: %s as %s', provider, tostring(voice))
         return true
@@ -285,7 +290,7 @@ local function Say(opts)
             key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
             b64, mime = stored(key)
             if b64 then
-                SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.npc },
+                SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
                      opts.targets, opts.coords)
                 return true
             end
@@ -293,7 +298,7 @@ local function Say(opts)
     end
 
     --- Someone else asked for this very line and it is being made: share it, buy it once.
-    local to = { targets = opts.targets, coords = opts.coords, range = opts.range, volume = opts.volume, who = opts.npc }
+    local to = { targets = opts.targets, coords = opts.coords, range = opts.range, volume = opts.volume, who = opts.turn or opts.npc, talk = talk }
     if waiting[key] then
         waiting[key].to[#waiting[key].to + 1] = to
         return true
