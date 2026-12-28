@@ -6,23 +6,48 @@
 <style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style>
 </head>
 <body>
+<script src="voice.js"></script>
 <script>
-// One element per line, thrown away when it ends, so overlapping lines do not cut
+// One sound per line, thrown away when it ends, so overlapping lines do not cut
 // each other off and nothing accumulates.
+var ctx = null, lines = {}, playing = {};
+
+function tell(name, body) {
+  fetch('https://dps-voice/' + name, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {})
+  }).catch(function () {});
+}
+
 window.addEventListener('message', function (e) {
   var d = e.data || {};
+  if (d.action === 'move') {
+    for (var id in d.places) {
+      if (playing[id]) playing[id](d.places[id]);
+      else places[id] = d.places[id];   // still waiting for its turn
+    }
+    return;
+  }
   if (d.action !== 'play' || !d.audio) return;
+  places[d.id] = d.place;
 
   // Somebody who is still talking finishes first.
   if (d.who) {
     var q = lines[d.who];
-    if (q) { if (q.length < 3) q.push(d); return; }
+    if (q) { if (q.length < 3) q.push(d); else end(d); return; }
     lines[d.who] = [];
   }
   play(d);
 });
 
-var lines = {};
+var places = {};
+
+function end(d) {
+  delete playing[d.id];
+  delete places[d.id];
+  tell('ended', { id: d.id });
+}
 
 function next(who) {
   if (!who || !lines[who]) return;
@@ -31,20 +56,24 @@ function next(who) {
 }
 
 function play(d) {
-  var a = new Audio('data:' + (d.mime || 'audio/wav') + ';base64,' + d.audio);
-  a.volume = Math.max(0, Math.min(1, typeof d.volume === 'number' ? d.volume : 1));
   var over = false;
-  function done() { if (over) return; over = true; a.src = ''; next(d.who); }
-  a.addEventListener('ended', done);
-  a.addEventListener('error', done);
-  a.play().catch(done);   // not heard, and the next one still gets its turn
+  function done() { if (over) return; over = true; end(d); next(d.who); }
+  try {
+    ctx = ctx || new AudioContext();
+    if (ctx.state !== 'running') ctx.resume();
+    var raw = atob(d.audio), bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    ctx.decodeAudioData(bytes.buffer).then(function (buffer) {
+      var c = Voice.chain(ctx, buffer, places[d.id] || d.place);
+      playing[d.id] = c.move;
+      c.src.onended = done;
+      c.src.start();
+      setTimeout(done, buffer.duration * 1000 + 1500);   // the next one gets its turn, whatever happens
+    }).catch(done);
+  } catch (err) { done(); }
 }
 
-fetch('https://dps-voice/ready', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: '{}'
-}).catch(function () {});
+tell('ready');
 </script>
 </body>
 </html>

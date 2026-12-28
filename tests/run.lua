@@ -132,5 +132,12 @@ made = {} Say({ npc = 'Sal Fontana', text = 'Not kept.', targets = 1, keep = tru
 local paid = false for _, m in ipairs(made) do if m.name == 'elevenlabs' then paid = true end end
 check('nothing is bought when it cannot be saved', not Files.ok and not paid)
 
+dofile('client/sound.lua')
+local close, off, wall, gone = SoundPlace(1.0, 1, false, false, 22.0, 1.0), SoundPlace(15.0, 1, false, false, 22.0, 1.0), SoundPlace(15.0, 1, true, false, 22.0, 1.0), SoundPlace(30.0, 1, false, false, 22.0, 1.0)
+check('a voice gets softer and duller with distance', close.volume == Config.sound.level and off.volume < close.volume * 0.4 and off.tone < close.tone)
+check('a wall takes most of it away', wall.volume < off.volume and wall.tone < off.tone)
+check('nothing is heard out of range', gone.volume == 0)
+check('a voice comes from its side, less so close by', off.side > close.side and off.side <= 0.7)
+
 print(('%d checks, %s'):format(n, fails == 0 and 'ALL PASS' or (fails .. ' FAILED')))
 os.exit(fails == 0 and 0 or 1)
