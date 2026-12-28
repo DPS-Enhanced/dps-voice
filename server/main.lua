@@ -119,6 +119,12 @@ local function stored(key)
     return Cache.get(key)
 end
 
+--- What a line is stored under. The tone is part of it: the same words said another way are another line.
+local function lineKey(name, p, voice, text, how)
+    if how and p and p.toneModel then return Cache.key(name, p.toneModel, voice, p.lang, ('[%s] %s'):format(how, text)) end
+    return Cache.key(name, p and p.model, voice, p and p.lang, text)
+end
+
 --- The provider asked for, then the fallbacks, so Qwen3 and ElevenLabs catch each
 --- other. A paid provider may be a fallback, but only while Config.spendMoney is
 --- true; with it false the chain simply skips it and the line stays free or silent.
@@ -166,7 +172,7 @@ local function pump()
                 end
                 --- Store under the provider that actually answered, never the one asked
                 --- for, so a fallback line is found again next time without a new call.
-                local key  = Cache.key(name, p.model, voice, p.lang, job.text)
+                local key  = lineKey(name, p, voice, job.text, job.how)
                 local info = { provider = name, voice = voice, paid = p.keyEnv ~= nil, text = job.text, chat = job.chat,
                                who = job.who, type = job.type, mood = job.mood, topic = job.topic, area = job.area }
                 --- A written line in the voice that was asked for is kept for good. A stand-in
@@ -189,7 +195,7 @@ local function pump()
                     p.keyEnv and 'PAID' or 'free')
                 if job.done then job.done(kept ~= nil) end
                 pump()
-            end)
+            end, 1, job.how)
         end
 
         try()
@@ -203,6 +209,8 @@ end
 ---   npc       a name in Config.namedVoices; that NPC's paid voice is used
 ---   conversation  true for live dialogue: uses that NPC's free voice, not the paid one
 ---   keep      true for a written line that comes round again: kept for good in the library
+---   how       the tone, a few words: 'low gravelly voice, slow, calm threat'. Only for voices that can
+---             (toneModel in the config); it is never read out and never shown
 ---   topic, mood, type, area   labels for the library. type and area come from
 ---             Config.voiceLabels when they are left out
 ---   role      'transit' | 'dispatch' | 'city' | 'shop'; a free announcer voice
@@ -269,7 +277,8 @@ local function Say(opts)
 
     --- Already generated? Send it straight out and spend nothing. The cache lives on
     --- disk, so this holds across restarts.
-    local key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
+    local how = clean(opts.how)
+    local key = lineKey(provider, p, voice, text, how)
     local b64, mime = stored(key)
     if b64 then
         SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
@@ -287,7 +296,7 @@ local function Say(opts)
         else
             provider, voice = Config.provider, freeVoice
             p = Config.providers[provider]
-            key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
+            key = lineKey(provider, p, voice, text, how)
             b64, mime = stored(key)
             if b64 then
                 SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
@@ -317,7 +326,7 @@ local function Say(opts)
     local job = {
         key = key, to = { to },
         text = text, voice = voice, provider = provider,
-        freeVoice = freeVoice, payer = chargeTo,
+        freeVoice = freeVoice, payer = chargeTo, how = how,
         keep = opts.keep == true, chat = opts.conversation == true,
         who = opts.npc or opts.role, type = opts.type or labels.type, area = opts.area or labels.area,
         mood = opts.mood, topic = opts.topic,
@@ -341,11 +350,12 @@ exports('LibraryRecord', function(lines)
         local named, text = Config.namedVoices[l.npc], clean(l.text)
         local p = named and Config.providers[named.provider]
         if p and text and (not p.keyEnv or paidAllowed()) then
-            local key = Cache.key(named.provider, p.model, named.voice, p.lang, text)
+            local how = clean(l.how)
+            local key = lineKey(named.provider, p, named.voice, text, how)
             if not seen[key] and not Library.get(key) then
                 seen[key] = true
                 local labels = Config.voiceLabels[l.npc] or {}
-                todo[#todo + 1] = { key = key, to = {}, text = text, voice = named.voice, provider = named.provider,
+                todo[#todo + 1] = { key = key, to = {}, text = text, voice = named.voice, provider = named.provider, how = how,
                     keep = true, only = true, who = l.npc, type = labels.type, area = labels.area, mood = l.mood, topic = l.topic }
                 chars = chars + #text
             end

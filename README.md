@@ -170,6 +170,7 @@ Server console commands:
 
 ## Recent changes
 
+- **1.7.0.** A line can say how it is spoken (`how`): 'low gravelly voice, slow, calm threat'. ElevenLabs lines with a tone use `eleven_v4`. Not heard in game yet.
 - **1.6.0.** `Say` can name the ped who speaks (`ped`): his mouth moves, he looks at the player, and nothing is heard where he is not there. `turn` lets one person wait for another. Not seen in game yet.
 - **1.5.0.** `LibraryRecord` records written lines ahead of time, only the missing ones and only in the voice of that person. Somebody who is still talking finishes before their next line starts. Not seen in game yet.
 - **1.4.0.** The voice library: written lines are kept for good with labels, staff can play them, put them on peds and keep live talk (the Voices tab in DPS Studio), and scripts can reuse them with `SayKept`. Paid voices stay off when a line cannot be saved. Two players who want the same new line at once share one purchase. Not seen in game yet.

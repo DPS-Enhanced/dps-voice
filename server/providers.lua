@@ -117,7 +117,8 @@ local function openaiSpeech(p, text, voice, cb)
 end
 
 --- ElevenLabs: the voice id is in the path and the key is a header.
-local function elevenSpeech(p, text, voice, cb)
+--- `how` is the tone: a few words such as 'low gravelly voice, slow, calm threat'.
+local function elevenSpeech(p, text, voice, how, cb)
     local id = voice or p.voice
     if not id or id == '' then return cb(0, nil, 'no voice id') end
     --- The vault is the one place keys live. The convar and the environment remain as
@@ -128,17 +129,20 @@ local function elevenSpeech(p, text, voice, cb)
     if not key or key == '' then
         return cb(0, nil, 'no key held: add an ElevenLabs entry to the credentials vault')
     end
-    post(p.base .. id, {
+    local tone = how and p.toneModel
+    post(tone and p.toneBase or p.base .. id, {
         ['Content-Type'] = 'application/json',
         ['xi-api-key']   = key,
         ['Accept']       = 'audio/mpeg',
-    }, json.encode({ text = text, model_id = p.model }), cb)
+    }, json.encode(tone
+        and { inputs = { { text = ('[%s] %s'):format(how, text), voice_id = id } }, model_id = p.toneModel }
+        or { text = text, model_id = p.model }), cb)
 end
 
 --- Ask a provider for one line. cb(rawAudio, mime) on success, cb(nil, nil, reason) on
 --- failure. Raw bytes, so the caller can both cache the real file and send the text form.
 --- A generation that comes back far too long for its text is retried once.
-function Providers.speak(name, text, voice, cb, attempt)
+function Providers.speak(name, text, voice, cb, attempt, how)
     attempt = attempt or 1
     local p = Config.providers[name]
     if not p then return cb(nil, nil, 'unknown provider ' .. tostring(name)) end
@@ -172,7 +176,7 @@ function Providers.speak(name, text, voice, cb, attempt)
             --- An empty 200 is what this server does when asked for mp3. Retry once.
             if attempt == 1 then
                 done = true
-                return Providers.speak(name, text, voice, cb, 2)
+                return Providers.speak(name, text, voice, cb, 2, how)
             end
             return finish(nil, nil, name .. ': ' .. tostring(err))
         end
@@ -182,7 +186,7 @@ function Providers.speak(name, text, voice, cb, attempt)
             if attempt == 1 then
                 done = true
                 print(('[dps-voice] [WARN] %s: %s - retrying once'):format(name, why))
-                return Providers.speak(name, text, voice, cb, 2)
+                return Providers.speak(name, text, voice, cb, 2, how)
             end
             return finish(nil, nil, ('%s: %s'):format(name, why))
         end
@@ -194,7 +198,7 @@ function Providers.speak(name, text, voice, cb, attempt)
     end
 
     if p.kind == 'elevenlabs' then
-        elevenSpeech(p, text, voice, function(status, body, reason)
+        elevenSpeech(p, text, voice, how, function(status, body, reason)
             if reason then return finish(nil, nil, name .. ': ' .. reason) end
             handle(status, body)
         end)

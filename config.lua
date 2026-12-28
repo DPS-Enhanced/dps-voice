@@ -57,6 +57,9 @@ Config.providers = {
         kind     = 'elevenlabs',
         base     = 'https://api.elevenlabs.io/v1/text-to-speech/',
         model    = 'eleven_multilingual_v2',
+        --- A line that says how it is spoken (`how`) goes to this model instead.
+        toneModel = 'eleven_v4',
+        toneBase  = 'https://api.elevenlabs.io/v1/text-to-dialogue',
         voice    = '',                       -- a voice id, per NPC
         mime     = 'audio/mpeg',             -- MP3, not WAV
         keyEnv   = 'DPS_ELEVENLABS_KEY',     -- or the dps_elevenlabs_key convar
