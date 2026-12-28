@@ -37,6 +37,7 @@ RegisterNetEvent('dps-voice:play', function(payload)
         mime   = payload.mime or 'audio/wav',
         audio  = payload.audio,
         volume = vol,
+        who    = payload.who,
     })
     if payload.talk and payload.coords then MovePlacedMouth(payload.talk, payload.coords) end
 end)
