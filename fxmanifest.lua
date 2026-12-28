@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-voice'
 author 'DPS Enhanced'
 description 'Spoken lines for NPCs, dispatch, transit and shops. Server-side only: it calls the voice provider, caches the audio and hands it to the players who should hear it.'
-version '1.7.0'
+version '1.7.2'
 
 shared_script 'config.lua'
 

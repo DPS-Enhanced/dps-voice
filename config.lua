@@ -122,7 +122,7 @@ Config.namedVoices = {
     ['Frankie Costa']         = { provider = 'elevenlabs', voice = 'OUMCtiPJh3qF3pL2iWeJ', free = 'ryan' },  -- Gene: New York, low key and exact. The bookie
     ['Vinnie Moretti']        = { provider = 'elevenlabs', voice = 'ICwKbPHDHAM3eal5tHEZ', free = 'aiden' },  -- Tony: heavy Brooklyn, tough. The old boxer
     ['Lenny Bruno']           = { provider = 'elevenlabs', voice = 'kWjdIkuzqBCnHbyAOYlF', free = 'aiden' },  -- Dylan: New York, brash and restless. The fixer
-    ['Rocco']                 = { provider = 'elevenlabs', voice = 'QzTKubutNn9TjrB7Xb2Q', free = 'ryan' },  -- Jerry B.: New York Italian mobster. Stands with the boss
+    ['Rocco Santoro']         = { provider = 'elevenlabs', voice = 'QzTKubutNn9TjrB7Xb2Q', free = 'ryan' },  -- Jerry B.: New York Italian mobster. Stands with the boss
 }
 
 --- What a voice is, written on every line it says in the voice library. Scripts can then ask for
@@ -134,7 +134,7 @@ Config.voiceLabels = {
     ['Frankie Costa']  = { type = 'New York man, calm', area = 'Little Italy' },
     ['Vinnie Moretti'] = { type = 'Brooklyn man, tough', area = 'Little Italy' },
     ['Lenny Bruno']    = { type = 'younger New York man, brash', area = 'Little Italy' },
-    ['Rocco']          = { type = 'New York mobster, rough', area = 'Little Italy' },
+    ['Rocco Santoro']  = { type = 'New York mobster, rough', area = 'Little Italy' },
 }
 
 --- Peds that were given a line from the library: how near a player must come (in metres), how

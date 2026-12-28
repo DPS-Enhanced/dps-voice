@@ -106,6 +106,15 @@ do
     run() answer() run()
     check('the tone goes with it, and is not in the words', made[1].how == 'low, tired' and made[1].text == 'Sit.')
     check('a toned line is recorded once', exported.LibraryRecord(toned) == 0)
+    local again = { { npc = 'Aldo Marchetti', text = 'Sit.', how = 'loud', replace = true } }
+    exported.LibraryRecord(again)
+    local first = run
+    exported.LibraryRecord({ { npc = 'Aldo Marchetti', text = 'Later.' } })
+    first() answer() first()
+    check('a batch asked for meanwhile comes after it', run ~= first)
+    run() answer() run()
+    local sit = 0 for _, x in ipairs(Library.list()) do if x.text == 'Sit.' then sit = sit + 1 end end
+    check('a new tone takes the place of the old ones', sit == 1)
     CreateThread, Wait = function() end, function() end
     for _, x in ipairs(Library.find({ who = 'Aldo' })) do Library.remove(x) end
 end
