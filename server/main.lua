@@ -141,7 +141,7 @@ local function pump()
         local job = table.remove(queue, 1)
         inFlight = inFlight + 1
 
-        local chain = providerChain(job.provider)
+        local chain = job.only and { job.provider } or providerChain(job.provider)
         local step  = 0
 
         local function try()
@@ -151,6 +151,7 @@ local function pump()
                 inFlight = inFlight - 1
                 waiting[job.key] = nil
                 warn('no provider could speak "%s"', job.text:sub(1, 40))
+                if job.done then job.done(false) end
                 return pump()
             end
 
@@ -182,10 +183,11 @@ local function pump()
                 if job.payer and p.keyEnv then paidCharge(job.payer, #job.text) end
                 local b64 = Providers.base64(data)
                 for _, to in ipairs(job.to) do
-                    SendLine({ audio = b64, mime = mime, volume = to.volume, range = to.range }, to.targets, to.coords)
+                    SendLine({ audio = b64, mime = mime, volume = to.volume, range = to.range, who = to.who, talk = to.talk }, to.targets, to.coords)
                 end
                 log('%s spoke %d chars as %s (%d bytes, %s)', name, #job.text, voice, #data,
                     p.keyEnv and 'PAID' or 'free')
+                if job.done then job.done(kept ~= nil) end
                 pump()
             end)
         end
@@ -210,18 +212,24 @@ end
 ---   coords    vec3/table - only players within range hear it, quieter with distance
 ---   range     metres, Config.hearingRange if left out
 ---   volume    0.0 to 1.0
+---   ped       { model, look }: the ped at coords who says it. His mouth moves and he looks at the player
+---             `look`. Where that ped is not there or dead, nothing is heard
+---   turn      wait for this person to finish, when that is not npc
+---   payer     the player whose daily paid talk a live line counts for, when many hear it
 ---   src       the player who caused it, for rate limiting; 0 or nil for our own scripts
 local function Say(opts)
     if type(opts) ~= 'table' then return false, 'opts must be a table' end
     local fromPlayer = opts.src and opts.src ~= 0
     local text = clean(opts.text, fromPlayer)
     if not text then return false, 'no text' end
+    local talk = type(opts.ped) == 'table' and opts.ped.model
+        and { model = opts.ped.model, look = opts.ped.look, live = true, secs = math.max(1.0, #text * Config.secondsPerChar) } or nil
 
     if not playerAllowed(opts.src) then return false, 'rate limited' end
 
     --- Who the paid characters of a live reply are charged to: the player who caused
     --- the line, or the one player it is spoken to.
-    local payer = (fromPlayer and opts.src) or (type(opts.targets) == 'number' and opts.targets) or nil
+    local payer = opts.payer or (fromPlayer and opts.src) or (type(opts.targets) == 'number' and opts.targets) or nil
     local freeVoice, freeTalk
 
     --- ROUTING. A named NPC listed in Config.namedVoices speaks with that voice and
@@ -264,7 +272,7 @@ local function Say(opts)
     local key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
     local b64, mime = stored(key)
     if b64 then
-        SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
+        SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
              opts.targets, opts.coords)
         log('cache hit: %s as %s', provider, tostring(voice))
         return true
@@ -282,7 +290,7 @@ local function Say(opts)
             key = Cache.key(provider, p and p.model, voice, p and p.lang, text)
             b64, mime = stored(key)
             if b64 then
-                SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range },
+                SendLine({ audio = b64, mime = mime, volume = opts.volume, range = opts.range, who = opts.turn or opts.npc, talk = talk },
                      opts.targets, opts.coords)
                 return true
             end
@@ -290,7 +298,7 @@ local function Say(opts)
     end
 
     --- Someone else asked for this very line and it is being made: share it, buy it once.
-    local to = { targets = opts.targets, coords = opts.coords, range = opts.range, volume = opts.volume }
+    local to = { targets = opts.targets, coords = opts.coords, range = opts.range, volume = opts.volume, who = opts.turn or opts.npc, talk = talk }
     if waiting[key] then
         waiting[key].to[#waiting[key].to + 1] = to
         return true
@@ -321,6 +329,51 @@ local function Say(opts)
 end
 
 exports('Say', Say)
+
+--- Record written lines ahead of time: only the ones that are not in the library yet, one after
+--- the other, and only in the voice that belongs to the person. Nobody hears it, live talk goes first.
+--- lines = { { npc = , text = , topic = , mood = }, ... }. Returns how many lines and characters are new.
+local recording = false
+exports('LibraryRecord', function(lines)
+    if recording then return 0, 0 end
+    local todo, seen, chars = {}, {}, 0
+    for _, l in ipairs(type(lines) == 'table' and lines or {}) do
+        local named, text = Config.namedVoices[l.npc], clean(l.text)
+        local p = named and Config.providers[named.provider]
+        if p and text and (not p.keyEnv or paidAllowed()) then
+            local key = Cache.key(named.provider, p.model, named.voice, p.lang, text)
+            if not seen[key] and not Library.get(key) then
+                seen[key] = true
+                local labels = Config.voiceLabels[l.npc] or {}
+                todo[#todo + 1] = { key = key, to = {}, text = text, voice = named.voice, provider = named.provider,
+                    keep = true, only = true, who = l.npc, type = labels.type, area = labels.area, mood = l.mood, topic = l.topic }
+                chars = chars + #text
+            end
+        end
+    end
+    if #todo == 0 then return 0, 0 end
+    recording = true
+    print(('[dps-voice] recording %d new lines, %d characters'):format(#todo, chars))
+    CreateThread(function()
+        local made, bad = 0, 0
+        for _, job in ipairs(todo) do
+            while inFlight > 0 or #queue > 0 do Wait(250) end
+            if not waiting[job.key] and not Library.get(job.key) then
+                local result
+                job.done = function(ok) result = ok end
+                waiting[job.key] = job
+                queue[#queue + 1] = job
+                pump()
+                while result == nil do Wait(100) end
+                if result then made, bad = made + 1, 0 else bad = bad + 1 end
+                if bad >= 3 then warn('recording stopped after three failures in a row') break end
+            end
+        end
+        recording = false
+        print(('[dps-voice] recorded %d of %d new lines'):format(made, #todo))
+    end)
+    return #todo, chars
+end)
 
 --- (The open 'dps-voice:request' event is gone. Nothing used it, and it let any player's
 --- game make the server speak any text in any voice. Scripts use the Say export.)

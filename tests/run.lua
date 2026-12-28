@@ -85,6 +85,25 @@ start()
 check('a ped keeps its line after a restart', #Library.placed() == 1)
 check('removing a line takes it off the ped too', exported.LibraryRemove(id) and #Library.placed() == 0 and #Library.list() == 1)
 
+-- recording ahead of time
+do
+    local run
+    CreateThread = function(fn) run = coroutine.wrap(fn) end
+    Wait = function() coroutine.yield() end
+    made, clients = {}, {}
+    local want = { { npc = 'Aldo Marchetti', text = 'Sit.', topic = 'who', mood = 'stranger' }, { npc = 'Aldo Marchetti', text = 'Sit.' }, { npc = 'Aldo Marchetti', text = 'Go home.', topic = 'bye' }, { npc = 'Nobody', text = 'Hm.' } }
+    local count, chars = exported.LibraryRecord(want)
+    check('only new lines of people with a voice are recorded', count == 2 and chars == 12)
+    run() answer() run() run() answer() run()
+    check('recorded lines are kept and nobody heard them', #Library.find({ who = 'Aldo' }) == 2 and #clients == 0 and #made == 2)
+    clients = {}
+    Say({ npc = 'Aldo Marchetti', text = 'Sit.', keep = true, coords = vector3(0, 0, 0), range = 10.0, turn = 'Paulie Greco', ped = { model = 7, look = 2 } })
+    check('a ped who says a line gets his mouth and eyes', #clients == 2 and clients[1].talk.model == 7 and clients[1].talk.look == 2 and clients[1].talk.live)
+    check('a second time costs nothing', exported.LibraryRecord(want) == 0)
+    CreateThread, Wait = function() end, function() end
+    for _, x in ipairs(Library.find({ who = 'Aldo' })) do Library.remove(x) end
+end
+
 local f = io.open(ROOT .. '/library/index.json', 'wb') f:write('{ broken') f:close()
 json.decode = function(s) local fn = load('return ' .. s) if not fn then error('bad') end return fn() end
 start()

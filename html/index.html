@@ -13,12 +13,32 @@ window.addEventListener('message', function (e) {
   var d = e.data || {};
   if (d.action !== 'play' || !d.audio) return;
 
+  // Somebody who is still talking finishes first.
+  if (d.who) {
+    var q = lines[d.who];
+    if (q) { if (q.length < 3) q.push(d); return; }
+    lines[d.who] = [];
+  }
+  play(d);
+});
+
+var lines = {};
+
+function next(who) {
+  if (!who || !lines[who]) return;
+  var d = lines[who].shift();
+  if (d) play(d); else delete lines[who];
+}
+
+function play(d) {
   var a = new Audio('data:' + (d.mime || 'audio/wav') + ';base64,' + d.audio);
   a.volume = Math.max(0, Math.min(1, typeof d.volume === 'number' ? d.volume : 1));
-  a.addEventListener('ended', function () { a.src = ''; });
-  a.addEventListener('error', function () { a.src = ''; });
-  a.play().catch(function () { /* nothing to do: the line is simply not heard */ });
-});
+  var over = false;
+  function done() { if (over) return; over = true; a.src = ''; next(d.who); }
+  a.addEventListener('ended', done);
+  a.addEventListener('error', done);
+  a.play().catch(done);   // not heard, and the next one still gets its turn
+}
 
 fetch('https://dps-voice/ready', {
   method: 'POST',

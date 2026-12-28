@@ -29,6 +29,9 @@ end
 RegisterNetEvent('dps-voice:play', function(payload)
     if type(payload) ~= 'table' or not payload.audio then return end
 
+    local t, c = payload.talk, payload.coords
+    if t and t.live and c and not PedAt(t.model, vector3(c.x + 0.0, c.y + 0.0, c.z + 0.0)) then return end
+
     local vol = volumeFor(payload)
     if vol <= 0.0 then return end
 
@@ -37,6 +40,7 @@ RegisterNetEvent('dps-voice:play', function(payload)
         mime   = payload.mime or 'audio/wav',
         audio  = payload.audio,
         volume = vol,
+        who    = payload.who,
     })
     if payload.talk and payload.coords then MovePlacedMouth(payload.talk, payload.coords) end
 end)

@@ -170,6 +170,8 @@ Server console commands:
 
 ## Recent changes
 
+- **1.6.0.** `Say` can name the ped who speaks (`ped`): his mouth moves, he looks at the player, and nothing is heard where he is not there. `turn` lets one person wait for another. Not seen in game yet.
+- **1.5.0.** `LibraryRecord` records written lines ahead of time, only the missing ones and only in the voice of that person. Somebody who is still talking finishes before their next line starts. Not seen in game yet.
 - **1.4.0.** The voice library: written lines are kept for good with labels, staff can play them, put them on peds and keep live talk (the Voices tab in DPS Studio), and scripts can reuse them with `SayKept`. Paid voices stay off when a line cannot be saved. Two players who want the same new line at once share one purchase. Not seen in game yet.
 - **1.3.0.** Paid voices are turned on in `server.cfg` (`dps_voice_spend`). Voices for the six people of the Marchetti family in Little Italy. Not heard in game yet.
 - **1.2.0.** For FiveM for GTAV Enhanced. A line at a spot is sent only to the players in range, and every sound file goes out in slices (`Config.sendBytesPerSecond`), so it does not hold up the game. Paid voices are off until `Config.spendMoney` is set to `true`. Not yet seen in game.
