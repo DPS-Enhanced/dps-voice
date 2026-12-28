@@ -170,6 +170,7 @@ Server console commands:
 
 ## Recent changes
 
+- **1.8.0.** Every line plays at the same loudness, lower than before, and follows the game's own sound setting. It comes from where the speaker is, gets softer and duller with distance, is muffled behind a wall and has a little echo (`Config.sound`). A player gets 30000 characters of paid live talk a day, was 3000. Not heard in game yet.
 - **1.7.2.** A batch asked for while another is being recorded comes after it. Rocco is Rocco Santoro.
 - **1.7.1.** A line recorded again with `replace` takes the place of the old recording.
 - **1.7.0.** A line can say how it is spoken (`how`): 'low gravelly voice, slow, calm threat'. ElevenLabs lines with a tone use `eleven_v4`. Not heard in game yet.

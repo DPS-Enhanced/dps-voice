@@ -166,9 +166,9 @@ Config.conversationFree = false   -- Damon 31 Oct: use the picked character voic
 --- good local voice model"). Scripted lines always get the paid voice: they repeat, so each one
 --- is bought once and then comes from the cache. Live talk gets the paid voice until the player
 --- has used this many paid characters today; after that the NPC answers in its free voice.
---- A reply is about 250 characters, so 3000 is about 12 paid replies a player a day.
+--- A reply is about 250 characters, so 30000 is about 120 paid replies a player a day.
 --- Remove the number (or the whole table) for no limit; set conversationFree for no paid talk.
-Config.paidTalk = { dailyCharsPerPlayer = 3000 }
+Config.paidTalk = { dailyCharsPerPlayer = 30000 }
 
 --- Caps. Text from a player is clamped to playerChars; our own scripts get maxChars.
 Config.maxChars        = 700   -- the AI NPC prompts allow up to 100 words; 320 cut replies mid-sentence
@@ -194,5 +194,15 @@ Config.cacheBytes      = 192 * 1024 * 1024
 
 --- CLIENT. How far away a positional line can still be heard, in metres.
 Config.hearingRange    = 22.0
+
+--- How a voice sits in the world. Every line is first brought to the same loudness (html/voice.js).
+Config.sound = {
+    level      = 0.8,    -- all voices, 0.0 to 1.0
+    near       = 2.0,    -- metres, full volume up to here
+    wallVolume = 0.45,   -- behind a wall
+    wallTone   = 1100,   -- Hz, what gets through a wall
+    roomInside = 0.16,   -- echo when you are indoors
+    roomStreet = 0.05,   -- echo on the street
+}
 
 Config.debug = true

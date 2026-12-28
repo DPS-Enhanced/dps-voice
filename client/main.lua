@@ -8,41 +8,78 @@ RegisterNUICallback('ready', function(_, cb)
     cb({})
 end)
 
---- A line that carries coords is only heard nearby, and quieter further off.
-local function volumeFor(payload)
-    local base = payload.volume or 1.0
-    if not payload.coords then return base end
+local heard, count = {}, 0   -- the lines that play or wait for their turn: id -> { at, range, volume, till, wall }
 
-    local c = payload.coords
-    local x, y, z = c.x or c[1], c.y or c[2], c.z or c[3]
-    if not x then return base end
-
-    local me = GetEntityCoords(PlayerPedId())
-    local d  = #(me - vector3(x + 0.0, y + 0.0, z + 0.0))
-    local range = payload.range or Config.hearingRange
-    if d > range then return 0.0 end
-
-    --- Straight falloff, quiet at the edge rather than cutting out.
-    return base * (1.0 - (d / range) * 0.9)
+--- The player's own sound setting in the game menu, 0 to 10.
+local function gameVolume()
+    local v = GetProfileSetting(300)
+    return type(v) == 'number' and v >= 0 and v <= 10 and v / 10 or 1.0
 end
+
+local function placeOf(l, look)
+    local volume = l.volume * gameVolume()
+    if not l.at then return { volume = volume * Config.sound.level, side = 0.0, tone = 16000, room = 0.0 } end
+    local ped = PlayerPedId()
+    local me, cam = GetEntityCoords(ped), math.rad(GetGameplayCamRot(2).z)
+    local to = l.at - me
+    local flat = math.max(0.1, math.sqrt(to.x * to.x + to.y * to.y))
+    local side = (to.x * math.cos(cam) + to.y * math.sin(cam)) / flat
+    if look and #to > 2.0 then
+        -- the map only: people and cars do not block a voice
+        local ray = StartExpensiveSynchronousShapeTestLosProbe(me.x, me.y, me.z + 0.6, l.at.x, l.at.y, l.at.z + 0.6, 1, ped, 4)
+        local _, hit = GetShapeTestResult(ray)
+        l.wall = hit == 1 or hit == true
+    end
+    return SoundPlace(#to, side, l.wall, GetInteriorFromEntity(ped) ~= 0, l.range, volume)
+end
+
+--- While somebody talks, the sound follows the player around.
+local following = false
+local function follow()
+    if following then return end
+    following = true
+    CreateThread(function()
+        local turn = 0
+        while next(heard) do
+            Wait(100)
+            turn = turn + 1
+            local places, now = {}, GetGameTimer()
+            for id, l in pairs(heard) do
+                if now > l.till then heard[id] = nil else places[tostring(id)] = placeOf(l, turn % 4 == 0) end
+            end
+            if next(places) then SendNUIMessage({ action = 'move', places = places }) end
+        end
+        following = false
+    end)
+end
+
+RegisterNUICallback('ended', function(d, cb)
+    if d and d.id then heard[tonumber(d.id)] = nil end
+    cb({})
+end)
 
 RegisterNetEvent('dps-voice:play', function(payload)
     if type(payload) ~= 'table' or not payload.audio then return end
 
     local t, c = payload.talk, payload.coords
-    if t and t.live and c and not PedAt(t.model, vector3(c.x + 0.0, c.y + 0.0, c.z + 0.0)) then return end
+    local at = c and vector3((c.x or c[1]) + 0.0, (c.y or c[2]) + 0.0, (c.z or c[3]) + 0.0) or nil
+    if t and t.live and at and not PedAt(t.model, at) then return end
 
-    local vol = volumeFor(payload)
-    if vol <= 0.0 then return end
+    local line = { at = at, range = payload.range or Config.hearingRange, volume = payload.volume or 1.0, till = GetGameTimer() + 60000 }
+    if at and #(GetEntityCoords(PlayerPedId()) - at) > line.range then return end
 
+    count = count + 1
+    heard[count] = line
     SendNUIMessage({
         action = 'play',
+        id     = count,
         mime   = payload.mime or 'audio/wav',
         audio  = payload.audio,
-        volume = vol,
+        place  = placeOf(line, true),
         who    = payload.who,
     })
-    if payload.talk and payload.coords then MovePlacedMouth(payload.talk, payload.coords) end
+    follow()
+    if t and c then MovePlacedMouth(t, c) end
 end)
 
 -- (VoiceSay and the open server event it used are gone: nothing called them.)
