@@ -12,13 +12,16 @@
 ---     nothing is lost if this script is rewritten.
 ---   * Every hit verifies the full key stored in the index, so a hash collision is a
 ---     miss, not the wrong voice.
----   * Writes are atomic: a temp file is renamed into place, so a crash mid-write
----     cannot leave a half file that later plays as a click.
+---   * Every read checks the length against the index, so a write cut short by a crash is a
+---     miss, not a half file that plays as a click.
+---
+--- This store has a limit and throws the oldest lines out. Lines worth keeping live in the
+--- library (library.lua), which never does.
 
 Cache = {}
 
 local SCHEMA   = 1
-local DIR      = GetResourcePath(GetCurrentResourceName()) .. '/cache'
+local DIR      = 'cache'
 local INDEX    = DIR .. '/index.json'
 
 local index    = { schema = SCHEMA, entries = {}, paidGenerations = 0, savedHits = 0 }
@@ -46,37 +49,14 @@ local function hash(s)
     return ('%08x%08x'):format(h1, h2)
 end
 
+Cache.hash = hash
+
 function Cache.key(provider, model, voice, lang, text)
     return ('%s|%s|%s|%s|%s'):format(provider or '-', model or '-', voice or '-', lang or '-', text or '')
 end
 
 local function pathFor(h, mime)
     return ('%s/%s.%s'):format(DIR, h, EXT[mime] or 'bin')
-end
-
-local function readFile(path)
-    local f = io.open(path, 'rb')
-    if not f then return nil end
-    local data = f:read('*a')
-    f:close()
-    return data
-end
-
---- FXServer's sandbox refuses os.rename, so the tidy write-then-rename is not
---- available here. Writing straight to the final path works, and every read checks the
---- length against the index, so a write cut short by a crash reads as a miss and is
---- regenerated rather than played as a click.
-local function writeFile(path, data)
-    local f = io.open(path, 'wb')
-    if not f then return false, 'cannot open ' .. path end
-    f:write(data)
-    f:close()
-    local check = io.open(path, 'rb')
-    if not check then return false, 'wrote but cannot reopen ' .. path end
-    local size = check:seek('end')
-    check:close()
-    if size ~= #data then return false, ('short write: %d of %d bytes'):format(size or -1, #data) end
-    return true
 end
 
 --- Load ----------------------------------------------------------------
@@ -89,7 +69,7 @@ local function orderedByUse()
 end
 
 function Cache.load()
-    local raw = readFile(INDEX)
+    local raw = Files.read(INDEX)
     if raw and raw ~= '' then
         local ok, parsed = pcall(json.decode, raw)
         if ok and type(parsed) == 'table' and parsed.schema == SCHEMA and type(parsed.entries) == 'table' then
@@ -106,7 +86,7 @@ function Cache.load()
     --- Drop entries whose file has gone, and count what is really there.
     local gone = 0
     for h, e in pairs(index.entries) do
-        local data = readFile(pathFor(h, e.mime))
+        local data = Files.read(pathFor(h, e.mime))
         if not data then
             index.entries[h] = nil
             gone = gone + 1
@@ -141,10 +121,10 @@ function Cache.get(key)
 
     if hot[h] then return hot[h], e.mime end
 
-    local data = readFile(pathFor(h, e.mime))
+    local data = Files.read(pathFor(h, e.mime))
     if not data or (e.bytes and #data ~= e.bytes) then
         log('%s is missing or truncated, regenerating', h)
-        if data then os.remove(pathFor(h, e.mime)) end
+        if data then Files.remove(pathFor(h, e.mime)) end
         index.entries[h] = nil
         bytesOnDisk = bytesOnDisk - (e.bytes or 0)
         dirty = true
@@ -165,7 +145,7 @@ local function evict()
         if n <= Config.cacheEntries and bytesOnDisk <= Config.cacheBytes then break end
         local e = index.entries[item.h]
         if e then
-            os.remove(pathFor(item.h, e.mime))
+            Files.remove(pathFor(item.h, e.mime))
             bytesOnDisk = bytesOnDisk - (e.bytes or 0)
             index.entries[item.h] = nil
             hot[item.h] = nil
@@ -182,7 +162,7 @@ function Cache.put(key, data, mime, meta)
     if #data > Config.cacheBytes then return end          -- one line bigger than the cache
 
     local h = hash(key)
-    local ok, err = writeFile(pathFor(h, mime), data)
+    local ok, err = Files.write(pathFor(h, mime), data)
     if not ok then
         print(('[dps-voice] [WARN] cache write failed: %s'):format(tostring(err)))
         return
@@ -200,6 +180,11 @@ function Cache.put(key, data, mime, meta)
         provider = meta and meta.provider,
         voice    = meta and meta.voice,
         paid     = meta and meta.paid or false,
+        text     = meta and meta.text,
+        who      = meta and meta.who,
+        type     = meta and meta.type,
+        area     = meta and meta.area,
+        chat     = meta and meta.chat or false,
     }
     bytesOnDisk = bytesOnDisk + #data
     hot[h] = nil                                           -- rebuilt on the next read
@@ -208,13 +193,37 @@ function Cache.put(key, data, mime, meta)
     evict()
 end
 
+--- For staff ----------------------------------------------------------
+
+--- The lines of live talk that are still here, newest first.
+function Cache.list()
+    local out = {}
+    for h, e in pairs(index.entries) do
+        if e.chat and e.text then
+            out[#out + 1] = { id = h, kept = false, text = e.text, who = e.who, type = e.type, area = e.area, paid = e.paid, made = e.made }
+        end
+    end
+    table.sort(out, function(a, b) if a.made ~= b.made then return a.made > b.made end return a.id < b.id end)
+    return out
+end
+
+function Cache.raw(h)
+    local e = index.entries[h]
+    return e, e and Files.read(pathFor(h, e.mime))
+end
+
+function Cache.audio(h)
+    local e, data = Cache.raw(h)
+    if data then return Providers.base64(data), e.mime end
+end
+
 --- Keeping the index honest -------------------------------------------
 
 function Cache.save()
     if not dirty then return end
     local ok, encoded = pcall(json.encode, index)
     if not ok then return end
-    local written = writeFile(INDEX, encoded)
+    local written = Files.write(INDEX, encoded)
     if written then dirty = false end
 end
 
@@ -239,7 +248,7 @@ function Cache.forgetVoice(voice)
     local removed = 0
     for h, e in pairs(index.entries) do
         if e.voice == voice then
-            os.remove(pathFor(h, e.mime))
+            Files.remove(pathFor(h, e.mime))
             bytesOnDisk = bytesOnDisk - (e.bytes or 0)
             index.entries[h] = nil
             hot[h] = nil

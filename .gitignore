@@ -1,5 +1,8 @@
 # Generated speech cache
-cache/
+cache/*
+library/*
+!cache/.gitkeep
+!library/.gitkeep
 *.ogg
 *.mp3
 *.wav

@@ -38,6 +38,7 @@ RegisterNetEvent('dps-voice:play', function(payload)
         audio  = payload.audio,
         volume = vol,
     })
+    if payload.talk and payload.coords then MovePlacedMouth(payload.talk, payload.coords) end
 end)
 
 -- (VoiceSay and the open server event it used are gone: nothing called them.)

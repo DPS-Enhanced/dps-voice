@@ -83,10 +83,34 @@ exports['dps-voice']:Say({
 | `coords` | Heard only within `range` metres, quieter with distance. |
 | `range` | Metres. `Config.hearingRange` if left out. |
 | `volume` | 0.0 to 1.0. |
+| `keep` | `true` keeps the line for good in the library. For written lines, never for live talk. |
+| `topic`, `mood`, `type`, `area` | Labels for the library. |
 | `src` | The player who caused the line, so their rate limit applies. Leave out for your own scripts. |
 
 A client script can fire the `dps-voice:request` server event with a text and a voice. That
 line is capped at `Config.playerChars`, rate limited, and heard only by that player.
+
+## The voice library
+
+A written line that comes round again (a greeting, a set answer) is bought once and kept for good
+in `library/`, with labels: who said it, the type of voice, mood, topic and area. Send it with
+`keep = true` in `Say`, with `topic` and `mood` if you know them. The type and area come from
+`Config.voiceLabels`. Live talk goes to `cache/`, which has a limit and drops the oldest, unless
+staff keep it.
+
+A script can use a line we already own. This never buys one:
+
+```lua
+local played, words = exports['dps-voice']:SayKept({
+    topic = 'greeting', type = 'older', area = 'Little Italy',   -- all optional, at least one
+    coords = GetEntityCoords(ped),                                -- or targets = a player id
+})
+```
+
+It plays one line that fits, not the same one twice in a row, and returns `false` when there is
+none. The folders `cache/` and `library/` must exist and be writable. If not, the console says so
+at start and paid voices stay off, because a line that cannot be kept would be bought every time.
+**Back up `library/`: it holds what you paid for, and it is not in git.**
 
 ## Requirements
 
@@ -127,7 +151,9 @@ line is capped at `Config.playerChars`, rate limited, and heard only by that pla
 | `Config.secondsPerChar`, `Config.lengthSlack`, `Config.lengthFloor` | How long audio may be for its text before it counts as a bad generation. |
 | `Config.perPlayerSeconds` | Seconds a player must wait between lines. |
 | `Config.globalPerMinute` | Most lines the whole server may ask for in a minute. |
-| `Config.cacheEntries`, `Config.cacheBytes` | Size limits for the stored audio. |
+| `Config.cacheEntries`, `Config.cacheBytes` | Size limits for live talk and announcements. The library has none. |
+| `Config.voiceLabels` | NPC name to the type of voice and area written on its lines. |
+| `Config.placed` | Peds with a line: how near a player comes, how long they then stay quiet, how many there can be. |
 | `Config.hearingRange` | How far a line with `coords` carries, in metres. |
 | `Config.debug` | `true` prints each line's provider and size in the console. |
 
@@ -144,6 +170,7 @@ Server console commands:
 
 ## Recent changes
 
+- **1.4.0.** The voice library: written lines are kept for good with labels, staff can play them, put them on peds and keep live talk (the Voices tab in DPS Studio), and scripts can reuse them with `SayKept`. Paid voices stay off when a line cannot be saved. Two players who want the same new line at once share one purchase. Not seen in game yet.
 - **1.3.0.** Paid voices are turned on in `server.cfg` (`dps_voice_spend`). Voices for the six people of the Marchetti family in Little Italy. Not heard in game yet.
 - **1.2.0.** For FiveM for GTAV Enhanced. A line at a spot is sent only to the players in range, and every sound file goes out in slices (`Config.sendBytesPerSecond`), so it does not hold up the game. Paid voices are off until `Config.spendMoney` is set to `true`. Not yet seen in game.
 

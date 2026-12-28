@@ -121,6 +121,21 @@ Config.namedVoices = {
     ['Lenny Bruno']           = { provider = 'elevenlabs', voice = 'kWjdIkuzqBCnHbyAOYlF', free = 'aiden' },  -- Dylan: New York, brash and restless. The fixer
 }
 
+--- What a voice is, written on every line it says in the voice library. Scripts can then ask for
+--- "an older man in Little Italy" and get a line we already own.
+Config.voiceLabels = {
+    ['Aldo Marchetti'] = { type = 'older New York man, gravelly', area = 'Little Italy' },
+    ['Paulie Greco']   = { type = 'Brooklyn man, fast', area = 'Little Italy' },
+    ['Sal Fontana']    = { type = 'Italian man, warm', area = 'Little Italy' },
+    ['Frankie Costa']  = { type = 'New York man, calm', area = 'Little Italy' },
+    ['Vinnie Moretti'] = { type = 'Brooklyn man, tough', area = 'Little Italy' },
+    ['Lenny Bruno']    = { type = 'younger New York man, brash', area = 'Little Italy' },
+}
+
+--- Peds that were given a line from the library: how near a player must come (in metres), how
+--- long the ped then stays quiet, and how many peds can have one.
+Config.placed = { near = 4.0, restSeconds = 120, max = 100 }
+
 --- PUBLIC ADDRESS. Tannoy and radio lines: a train announcement is supposed to sound
 --- automatic, so the flatter synthetic voices are the right choice here, not a
 --- character read. All free and local. Say{ role = 'transit', text = ... }.
@@ -167,7 +182,8 @@ Config.lengthFloor     = 2.0      -- seconds of grace for very short lines
 Config.perPlayerSeconds = 3
 Config.globalPerMinute  = 40
 
---- Cache. Keyed on provider, voice, language and text.
+--- Cache: live talk and announcements. The oldest go when it is full. Written lines are not in
+--- here, they are kept for good in library/.
 Config.cacheEntries    = 400
 Config.cacheBytes      = 192 * 1024 * 1024
 
