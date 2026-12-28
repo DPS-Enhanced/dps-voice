@@ -2,6 +2,8 @@
 
 # dps-voice
 
+The folder must be named `dps-voice`. `dps_voice` is the old name of `dps_comms`, the script for players talking to each other.
+
 Spoken lines for NPCs, station announcements, dispatch and shops.
 
 ## What it is for
@@ -141,6 +143,8 @@ Server console commands:
 | `voicekeycheck` | Tests the held key with a one word line. This costs a few credits. |
 
 ## Recent changes
+
+- **1.2.0.** For FiveM for GTAV Enhanced. A line at a spot is sent only to the players in range, and every sound file goes out in slices (`Config.sendBytesPerSecond`), so it does not hold up the game. Paid voices are off until `Config.spendMoney` is set to `true`. Not yet seen in game.
 
 - **20 November 2026 (1.1.0).** Paid talk budget: scripted lines keep the paid voice (bought once, then cached); live talk uses the paid voice until a player has used `Config.paidTalk.dailyCharsPerPlayer` characters that day (3000), then the NPC's free voice. Cached lines no longer count against the shared 40-a-minute limit, so one player cannot mute voice for everyone. The open `dps-voice:request` event is removed. A fallback now speaks in the NPC's own free voice. The per-player wait uses real time. `voicebudget <player id>` on the console shows what a player has used.
 - **12 November 2026.** README added.

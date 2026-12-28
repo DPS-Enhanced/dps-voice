@@ -71,23 +71,37 @@ end
 
 --- Delivery ---------------------------------------------------------------
 
+--- One line is a sound file of 50 to 300 KB. Sent as a latent event it goes out in slices, so
+--- it never holds up the game traffic of the player who gets it.
+local function deliver(target, payload)
+    TriggerLatentClientEvent('dps-voice:play', target, Config.sendBytesPerSecond, payload)
+end
+
 --- Who hears it. targets = a player id, a list of ids, or nil for everyone near coords.
+--- A line at a spot goes only to the players in range: on a full server the others would
+--- download it just to throw it away.
 local function send(payload, targets, coords)
     if targets then
         if type(targets) == 'table' then
-            for _, id in ipairs(targets) do TriggerClientEvent('dps-voice:play', id, payload) end
+            for _, id in ipairs(targets) do deliver(id, payload) end
         else
-            TriggerClientEvent('dps-voice:play', targets, payload)
+            deliver(targets, payload)
         end
         return
     end
     if coords then
         payload.coords = coords
         payload.range  = payload.range or Config.hearingRange
-        TriggerClientEvent('dps-voice:play', -1, payload)
+        local spot = vector3((coords.x or coords[1]) + 0.0, (coords.y or coords[2]) + 0.0, (coords.z or coords[3]) + 0.0)
+        for _, id in ipairs(GetPlayers()) do
+            local ped = GetPlayerPed(id)
+            if ped ~= 0 and #(GetEntityCoords(ped) - spot) <= payload.range then
+                deliver(tonumber(id), payload)
+            end
+        end
         return
     end
-    TriggerClientEvent('dps-voice:play', -1, payload)
+    deliver(-1, payload)
 end
 
 --- The work ---------------------------------------------------------------

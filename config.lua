@@ -66,7 +66,10 @@ Config.providers = {
 
 --- Hard gate on anything that costs money. While false, a paid provider is refused
 --- even if a line asks for it by name, and the free fallback is used instead.
-Config.spendMoney = true
+Config.spendMoney = false
+
+--- How fast one sound file is sent to one player, in bytes a second.
+Config.sendBytesPerSecond = 512 * 1024
 
 --- Voices are matched to each NPC's PED MODEL, not to their name. s_m_m_/a_m_m_/g_m_
 --- is a man, a_f_/s_f_ is a woman: guessing from a name put a woman's voice on
