@@ -32,7 +32,7 @@ GetPlayerIdentifierByType = function(p) return 'player' .. p end
 
 local pending
 local function start()
-    Providers = { base64 = function(d) return 'b64:' .. d end, speak = function(name, text, voice, cb) made[#made + 1] = { name = name, text = text } pending = function() cb('sound of ' .. text, 'audio/mpeg') end end }
+    Providers = { base64 = function(d) return 'b64:' .. d end, speak = function(name, text, voice, cb, _, how) made[#made + 1] = { name = name, text = text, how = how } pending = function() cb('sound of ' .. text, 'audio/mpeg') end end }
     dofile('config.lua') Config.debug = false
     for _, f in ipairs({ 'files', 'cache', 'library', 'main', 'placed' }) do dofile('server/' .. f .. '.lua') end
 end
@@ -100,6 +100,12 @@ do
     Say({ npc = 'Aldo Marchetti', text = 'Sit.', keep = true, coords = vector3(0, 0, 0), range = 10.0, turn = 'Paulie Greco', ped = { model = 7, look = 2 } })
     check('a ped who says a line gets his mouth and eyes', #clients == 2 and clients[1].talk.model == 7 and clients[1].talk.look == 2 and clients[1].talk.live)
     check('a second time costs nothing', exported.LibraryRecord(want) == 0)
+    made = {}
+    local toned = { { npc = 'Aldo Marchetti', text = 'Sit.', how = 'low, tired' } }
+    check('another tone is another line', exported.LibraryRecord(toned) == 1)
+    run() answer() run()
+    check('the tone goes with it, and is not in the words', made[1].how == 'low, tired' and made[1].text == 'Sit.')
+    check('a toned line is recorded once', exported.LibraryRecord(toned) == 0)
     CreateThread, Wait = function() end, function() end
     for _, x in ipairs(Library.find({ who = 'Aldo' })) do Library.remove(x) end
 end
