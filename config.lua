@@ -66,7 +66,8 @@ Config.providers = {
 
 --- Hard gate on anything that costs money. While false, a paid provider is refused
 --- even if a line asks for it by name, and the free fallback is used instead.
-Config.spendMoney = false
+--- Turned on in server.cfg: set dps_voice_spend "true"
+Config.spendMoney = GetConvar('dps_voice_spend', 'false') == 'true'
 
 --- How fast one sound file is sent to one player, in bytes a second.
 Config.sendBytesPerSecond = 512 * 1024
@@ -110,6 +111,14 @@ Config.namedVoices = {
     ['Captain Marcus']        = { provider = 'elevenlabs', voice = 'oBBDQWpgvQawjQW8waox', free = 'aiden' },  -- designed: off-duty pilot, calls everyone kid and sport (his pick, 31 Oct)
     ['Dexter']                = { provider = 'elevenlabs', voice = 'yR11kbQSIOnNKlnKGKxA', free = 'uncle_fu' },  -- Kilononi
     ['Mr. White']             = { provider = 'elevenlabs', voice = 'iP95p4xoKVk53GoZ742B', free = 'ryan' },  -- Chris, down-to-earth American (ped a_m_m_business_01 is MALE)
+
+    --- Little Italy: the Marchetti family
+    ['Aldo Marchetti']        = { provider = 'elevenlabs', voice = 'HL5gV63zyFQqj0CXhajI', free = 'ryan' },  -- Jacob L.: slow, gravelly, quiet menace. The boss
+    ['Paulie Greco']          = { provider = 'elevenlabs', voice = 'OBLxU3DhFiBOh33EeRvi', free = 'aiden' },  -- Pauly: Brooklyn, quick tongued, short temper
+    ['Sal Fontana']           = { provider = 'elevenlabs', voice = 'UEw8Jol3Z7Kb3TdaL0BQ', free = 'uncle_fu' },  -- Rocco G.: warm, a real Italian accent. The pizza shop
+    ['Frankie Costa']         = { provider = 'elevenlabs', voice = 'OUMCtiPJh3qF3pL2iWeJ', free = 'ryan' },  -- Gene: New York, low key and exact. The bookie
+    ['Vinnie Moretti']        = { provider = 'elevenlabs', voice = 'ICwKbPHDHAM3eal5tHEZ', free = 'aiden' },  -- Tony: heavy Brooklyn, tough. The old boxer
+    ['Lenny Bruno']           = { provider = 'elevenlabs', voice = 'kWjdIkuzqBCnHbyAOYlF', free = 'aiden' },  -- Dylan: New York, brash and restless. The fixer
 }
 
 --- PUBLIC ADDRESS. Tannoy and radio lines: a train announcement is supposed to sound
