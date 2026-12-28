@@ -44,7 +44,7 @@ scripts. You can test it from the server console with `voiceline` and `voicetest
 free local providers set up, it needs no paid service at all.
 
 **With a paid voice provider (ElevenLabs).** Named NPCs speak with voices picked or designed
-for them. This costs money per character, so it is behind one switch, `Config.spendMoney`.
+for them. This costs money per character, so it is behind one switch: `set dps_voice_spend "true"` in `server.cfg`. It is off without that line.
 While that is `false`, a paid provider is refused even when a line asks for it by name, and the
 free chain is used. If the paid provider is down, the free one answers, and the other way
 round.
@@ -115,7 +115,7 @@ line is capped at `Config.playerChars`, rate limited, and heard only by that pla
 | `Config.fallback` | Providers to try, in order, when the chosen one fails. |
 | `Config.providers` | One entry per provider: `kind`, `base` address, `model`, default `voice`, `mime`, `enabled`. A provider with `keyEnv` counts as paid. |
 | `keyEnv` | The name of the environment variable that may hold the key. The name only, never the key. |
-| `Config.spendMoney` | `false` refuses every paid provider. |
+| `dps_voice_spend` in `server.cfg` | `"true"` lets paid providers speak. Without it every one is refused. |
 | `Config.namedVoices` | NPC name to provider, voice, and a `free` voice for conversations. |
 | `Config.roleVoices` | Announcement role to provider and voice. |
 | `Config.conversationFree` | `true` makes live conversations use the NPC's free voice. |
@@ -144,6 +144,7 @@ Server console commands:
 
 ## Recent changes
 
+- **1.3.0.** Paid voices are turned on in `server.cfg` (`dps_voice_spend`). Voices for the six people of the Marchetti family in Little Italy. Not heard in game yet.
 - **1.2.0.** For FiveM for GTAV Enhanced. A line at a spot is sent only to the players in range, and every sound file goes out in slices (`Config.sendBytesPerSecond`), so it does not hold up the game. Paid voices are off until `Config.spendMoney` is set to `true`. Not yet seen in game.
 
 - **20 November 2026 (1.1.0).** Paid talk budget: scripted lines keep the paid voice (bought once, then cached); live talk uses the paid voice until a player has used `Config.paidTalk.dailyCharsPerPlayer` characters that day (3000), then the NPC's free voice. Cached lines no longer count against the shared 40-a-minute limit, so one player cannot mute voice for everyone. The open `dps-voice:request` event is removed. A fallback now speaks in the NPC's own free voice. The per-player wait uses real time. `voicebudget <player id>` on the console shows what a player has used.
